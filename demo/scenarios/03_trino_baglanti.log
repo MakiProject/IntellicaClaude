@@ -1,0 +1,24 @@
+[2026-12-13, 03:06:30 UTC] {local_task_job_runner.py:123} INFO - ▶ ::group::Pre task execution logs
+[2026-12-13, 03:06:30 UTC] {taskinstance.py:2613} INFO - Dependencies all met for dep_context=non-requeueable deps ti=<TaskInstance: dwh_daily_load.extract_dcs_cebd scheduled__2026-12-12T03:00:00+00:00 [queued]>
+[2026-12-13, 03:06:30 UTC] {taskinstance.py:2866} INFO - Starting attempt 2 of 2
+[2026-12-13, 03:06:30 UTC] {taskinstance.py:2889} INFO - Executing <Task(SQLExecuteQueryOperator): extract_dcs_cebd> on 2026-12-12 03:00:00+00:00
+[2026-12-13, 03:06:30 UTC] {standard_task_runner.py:104} INFO - Running: ['airflow', 'tasks', 'run', 'dwh_daily_load', 'extract_dcs_cebd', 'scheduled__2026-12-12T03:00:00+00:00', '--job-id', '58213', '--raw', '--subdir', 'DAGS_FOLDER/dwh_daily_load.py']
+[2026-12-13, 03:06:30 UTC] {task_command.py:467} INFO - Running <TaskInstance: dwh_daily_load.extract_dcs_cebd scheduled__2026-12-12T03:00:00+00:00 [running]> on host airflow-worker-1
+[2026-12-13, 03:06:30 UTC] {local_task_job_runner.py:123} INFO - ◀ ::endgroup::
+[2026-12-13, 03:06:30 UTC] {base.py:84} INFO - Using connection ID 'trino_dwh' for task execution.
+[2026-12-13, 03:06:30 UTC] {sql.py:276} INFO - Executing: INSERT INTO hive.ods.dcs_cebd_gunluk SELECT cpids, date(olcum_ts) AS tarih, sum(aktif_enerji_kwh) FROM dcs.raw.cebd WHERE olcum_ts >= TIMESTAMP '2026-12-12 00:00:00' GROUP BY 1,2
+[2026-12-13, 03:06:30 UTC] {connectionpool.py:824} WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f3a2c1e5d50>: Failed to establish a new connection: [Errno 111] Connection refused')': /v1/statement
+[2026-12-13, 03:06:32 UTC] {connectionpool.py:824} WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f3a2c1e6a10>: Failed to establish a new connection: [Errno 111] Connection refused')': /v1/statement
+[2026-12-13, 03:06:36 UTC] {taskinstance.py:3313} ERROR - Task failed with exception
+Traceback (most recent call last):
+  File "/home/airflow/.local/lib/python3.11/site-packages/trino/client.py", line 817, in execute
+    response = self._request.post(self._query, additional_http_headers)
+  File "/home/airflow/.local/lib/python3.11/site-packages/urllib3/connectionpool.py", line 847, in urlopen
+    retries = retries.increment(
+urllib3.exceptions.MaxRetryError: HTTPConnectionPool(host='trino-coordinator', port=8080): Max retries exceeded with url: /v1/statement (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f3a2c1e7b90>: Failed to establish a new connection: [Errno 111] Connection refused'))
+
+During handling of the above exception, another exception occurred:
+
+requests.exceptions.ConnectionError: HTTPConnectionPool(host='trino-coordinator', port=8080): Max retries exceeded with url: /v1/statement (Caused by NewConnectionError('<urllib3.connection.HTTPConnection object at 0x7f3a2c1e7b90>: Failed to establish a new connection: [Errno 111] Connection refused'))
+[2026-12-13, 03:06:36 UTC] {taskinstance.py:1226} INFO - Marking task as FAILED. dag_id=dwh_daily_load, task_id=extract_dcs_cebd
+[2026-12-13, 03:06:36 UTC] {local_task_job_runner.py:243} INFO - Task exited with return code 1

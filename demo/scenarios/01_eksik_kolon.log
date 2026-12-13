@@ -1,0 +1,31 @@
+[2026-12-13, 03:18:02 UTC] {local_task_job_runner.py:123} INFO - ▶ ::group::Pre task execution logs
+[2026-12-13, 03:18:02 UTC] {taskinstance.py:2613} INFO - Dependencies all met for dep_context=non-requeueable deps ti=<TaskInstance: dwh_daily_load.build_fact_sefer scheduled__2026-12-12T03:00:00+00:00 [queued]>
+[2026-12-13, 03:18:02 UTC] {taskinstance.py:2866} INFO - Starting attempt 1 of 2
+[2026-12-13, 03:18:02 UTC] {taskinstance.py:2889} INFO - Executing <Task(SQLExecuteQueryOperator): build_fact_sefer> on 2026-12-12 03:00:00+00:00
+[2026-12-13, 03:18:02 UTC] {standard_task_runner.py:104} INFO - Running: ['airflow', 'tasks', 'run', 'dwh_daily_load', 'build_fact_sefer', 'scheduled__2026-12-12T03:00:00+00:00', '--job-id', '58213', '--raw', '--subdir', 'DAGS_FOLDER/dwh_daily_load.py']
+[2026-12-13, 03:18:02 UTC] {task_command.py:467} INFO - Running <TaskInstance: dwh_daily_load.build_fact_sefer scheduled__2026-12-12T03:00:00+00:00 [running]> on host airflow-worker-1
+[2026-12-13, 03:18:02 UTC] {local_task_job_runner.py:123} INFO - ◀ ::endgroup::
+[2026-12-13, 03:18:02 UTC] {sql.py:276} INFO - Executing: 
+            INSERT INTO dwh.fact_sefer (sefer_id, lokomotif_id, tarih, mesafe_km, enerji_kwh)
+            SELECT s.sefer_id, s.lokomotif_id, s.tarih, s.mesafe_km, e.enerji_kwh
+            FROM ods.sefer s
+            LEFT JOIN ods.dcs_cebd_gunluk e
+              ON e.cpids = s.lokomotif_cpids AND e.tarih = s.tarih
+            WHERE s.tarih = '2026-12-12';
+[2026-12-13, 03:18:02 UTC] {base.py:84} INFO - Using connection ID 'postgres_dwh' for task execution.
+[2026-12-13, 03:18:02 UTC] {sql.py:470} INFO - Running statement: INSERT INTO dwh.fact_sefer ..., parameters: None
+[2026-12-13, 03:18:03 UTC] {taskinstance.py:3313} ERROR - Task failed with exception
+Traceback (most recent call last):
+  File "/home/airflow/.local/lib/python3.11/site-packages/airflow/models/taskinstance.py", line 768, in _execute_task
+    result = _execute_callable(context=context, **execute_callable_kwargs)
+  File "/home/airflow/.local/lib/python3.11/site-packages/airflow/providers/common/sql/operators/sql.py", line 298, in execute
+    output = hook.run(
+  File "/home/airflow/.local/lib/python3.11/site-packages/airflow/providers/common/sql/hooks/sql.py", line 471, in _run_command
+    cur.execute(sql_statement)
+psycopg2.errors.UndefinedColumn: column s.lokomotif_cpids does not exist
+LINE 6:               ON e.cpids = s.lokomotif_cpids AND e.tarih = s.tar...
+                                   ^
+HINT:  Perhaps you meant to reference the column "s.lokomotif_cp_id".
+[2026-12-13, 03:18:03 UTC] {taskinstance.py:1226} INFO - Marking task as FAILED. dag_id=dwh_daily_load, task_id=build_fact_sefer, run_id=scheduled__2026-12-12T03:00:00+00:00, execution_date=20261212T030000, start_date=20261213T031802, end_date=20261213T031803
+[2026-12-13, 03:18:03 UTC] {standard_task_runner.py:110} ERROR - Failed to execute job 58213 for task build_fact_sefer (column s.lokomotif_cpids does not exist; 812)
+[2026-12-13, 03:18:03 UTC] {local_task_job_runner.py:243} INFO - Task exited with return code 1

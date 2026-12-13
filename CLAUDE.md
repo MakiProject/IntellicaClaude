@@ -18,7 +18,8 @@ Ortam: Docker üzerinde Apache Airflow; PostgreSQL ve Trino'ya yükleme yapan DW
 ## Komutlar
 - Test: `pytest -q` (API anahtarı gerektirmez, ScriptedProvider kullanır)
 - Demo: `python -m triage_agent demo --scenario hepsi`
-- Gerçek Airflow: `python -m triage_agent watch` / `triage --dag .. --run .. --task ..`
+- Şifre kaydetme (bir kez): `python -m triage_agent sifre-kaydet`
+- Gerçek Airflow, istendiğinde: `son-hatalar --gun 7`, `triage --son`, `triage --sec N`
 
 ## Kurallar (değiştirme)
 - Agent Airflow'da HİÇBİR ŞEYİ değiştiremez: retry, clear, state değişikliği, DAG pause yok. Sadece okur ve önerir.
@@ -28,8 +29,11 @@ Ortam: Docker üzerinde Apache Airflow; PostgreSQL ve Trino'ya yükleme yapan DW
 - Her değişiklikten sonra `pytest -q` geçmeli; yeni davranış için test ekle.
 
 ## Sunucu / Airflow kuralları
-- Üretim Airflow'unda: mevcut DAG'lara, connection'lara, değişkenlere, kullanıcılara dokunma.
-- Sunucuda dosya yazma, container yeniden başlatma, `docker compose` değişikliği, kullanıcı oluşturma
-  gibi her işlem öncesi ne yapacağını söyle ve onay iste.
-- Test için yalnızca `triage_demo` DAG'ını kullan; başka DAG tetikleme.
-- Airflow API'ye Viewer rolündeki kullanıcıyla bağlan.
+- Hedef Airflow, şirket içi sunucunun bir kopyası (üretim değil). Agent kullanıcının bilgisayarında
+  çalışır ve bu Airflow'un API'sine kullanıcının KENDİ hesabıyla bağlanır; ayrı kullanıcı oluşturma.
+- Airflow şifresi asla .env'ye, koda, loga ya da commit'e yazılmaz; yalnızca `credentials.py` üzerinden
+  işletim sisteminin şifre kasasından okunur. Şifreyi kullanıcıya sordurma, ekrana yazdırma.
+- Airflow'a YAZMA yapan hiçbir API çağrısı ekleme ya da gönderme (POST/PATCH/DELETE; token alma hariç).
+- Mevcut DAG'lara, connection'lara, değişkenlere dokunma, mevcut DAG tetikleme.
+- `triage_demo` DAG'ını sunucuya koymak ya da tetiklemek gerekirse önce ne yapacağını söyle ve onay iste.
+- Agent sürekli çalışmaz; kullanıcı istediğinde komutla çalıştırılır.

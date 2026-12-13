@@ -1,0 +1,12 @@
+[2026-12-13, 03:21:00 UTC] {local_task_job_runner.py:123} INFO - ▶ ::group::Pre task execution logs
+[2026-12-13, 03:21:00 UTC] {taskinstance.py:2613} INFO - Dependencies all met for dep_context=non-requeueable deps ti=<TaskInstance: dwh_daily_load.calc_mtbf scheduled__2026-12-12T03:00:00+00:00 [queued]>
+[2026-12-13, 03:21:00 UTC] {taskinstance.py:2866} INFO - Starting attempt 1 of 2
+[2026-12-13, 03:21:00 UTC] {taskinstance.py:2889} INFO - Executing <Task(SQLExecuteQueryOperator): calc_mtbf> on 2026-12-12 03:00:00+00:00
+[2026-12-13, 03:21:00 UTC] {standard_task_runner.py:104} INFO - Running: ['airflow', 'tasks', 'run', 'dwh_daily_load', 'calc_mtbf', 'scheduled__2026-12-12T03:00:00+00:00', '--job-id', '58213', '--raw', '--subdir', 'DAGS_FOLDER/dwh_daily_load.py']
+[2026-12-13, 03:21:00 UTC] {task_command.py:467} INFO - Running <TaskInstance: dwh_daily_load.calc_mtbf scheduled__2026-12-12T03:00:00+00:00 [running]> on host airflow-worker-2
+[2026-12-13, 03:21:00 UTC] {local_task_job_runner.py:123} INFO - ◀ ::endgroup::
+[2026-12-13, 03:21:00 UTC] {base.py:84} INFO - Using connection ID 'postgres_dwh' for task execution.
+[2026-12-13, 03:21:01 UTC] {logging_mixin.py:188} WARNING - /opt/airflow/dags/dwh_daily_load.py:52 DeprecationWarning: DataFrameGroupBy.apply operated on the grouping columns.
+[2026-12-13, 03:27:44 UTC] {local_task_job_runner.py:243} INFO - Task exited with return code Negsignal.SIGKILL
+[2026-12-13, 03:27:44 UTC] {taskinstance.py:1226} INFO - Marking task as FAILED. dag_id=dwh_daily_load, task_id=calc_mtbf, run_id=scheduled__2026-12-12T03:00:00+00:00
+[2026-12-13, 03:27:44 UTC] {local_task_job_runner.py:243} ERROR - Process psutil.Process(pid=4127, status='terminated', exitcode=<Negsignal.SIGKILL: -9>, started='03:21:00') (4127) terminated with exit code Negsignal.SIGKILL
