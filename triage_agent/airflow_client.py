@@ -39,6 +39,9 @@ class AirflowClient:
     """Airflow 2.x (/api/v1, basic auth) ve 3.x (/api/v2, JWT) destekler."""
 
     def __init__(self, base_url: str, user: str, password: str, api_version: str = "v1", verify_ssl: bool = True):
+        api_version = api_version.strip().lower()
+        if api_version not in ("v1", "v2"):
+            raise ValueError(f"AIRFLOW_API_VERSION 'v1' (Airflow 2.x) ya da 'v2' (Airflow 3.x) olmalı, gelen: {api_version!r}")
         self.base = base_url.rstrip("/")
         self.api_version = api_version
         self.api = f"{self.base}/api/{api_version}"

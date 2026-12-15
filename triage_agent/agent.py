@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -9,7 +10,7 @@ from typing import Any
 from .airflow_client import AirflowLike, TaskRef
 from .config import Settings
 from .memory import IncidentMemory, extract_error_signature
-from .providers import Provider
+from .providers import Provider, iter_json_objects
 from .tools import SUBMIT_SCHEMA, Toolbox
 from .trace import Tracer
 
@@ -64,31 +65,30 @@ def _initial_message(ref: TaskRef, ti: dict[str, Any], tail: str) -> str:
 
 
 def _diagnosis_from_text(text: str) -> dict[str, Any] | None:
-    """Küçük/yerel modeller bazen aracı çağırmak yerine teşhisi düz metin JSON olarak yazar."""
+    """Küçük/yerel modeller bazen aracı çağırmak yerine teşhisi düz metin JSON olarak yazar:
+    ya doğrudan teşhis nesnesi ya da {"name": "submit_diagnosis", "arguments": {...}} sarmalayıcısı."""
     if not text or "{" not in text:
         return None
-    start = text.find("{")
-    depth = 0
-    for i in range(start, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                try:
-                    obj = json.loads(text[start : i + 1])
-                except json.JSONDecodeError:
-                    return None
-                if isinstance(obj, dict) and "category" in obj and "root_cause" in obj:
-                    obj.setdefault("severity", "orta")
-                    obj.setdefault("summary", str(obj["root_cause"])[:150])
-                    obj.setdefault("evidence", [])
-                    obj.setdefault("suggested_fix", [])
-                    obj.setdefault("retry_recommended", False)
-                    obj.setdefault("confidence", 0.5)
-                    return obj
-                return None
+    for obj in iter_json_objects(text):
+        if obj.get("name") == "submit_diagnosis" and isinstance(obj.get("arguments"), dict):
+            obj = obj["arguments"]
+        if "category" in obj and "root_cause" in obj:
+            obj.setdefault("severity", "orta")
+            obj.setdefault("summary", str(obj["root_cause"])[:150])
+            obj.setdefault("evidence", [])
+            obj.setdefault("suggested_fix", [])
+            obj.setdefault("retry_recommended", False)
+            obj.setdefault("confidence", 0.5)
+            return obj
     return None
+
+
+_LINE_NO = re.compile(r"^\s*\d+\| ?")
+
+
+def _strip_line_number(line: str) -> str:
+    """Araçlar log satırlarını '   35| ...' biçiminde numaralandırır; model bu öneki kanıta kopyalayabilir."""
+    return _LINE_NO.sub("", line, count=1)
 
 
 def _validate(diag: dict[str, Any]) -> list[str]:
@@ -119,11 +119,24 @@ def triage(ref: TaskRef, airflow: AirflowLike, memory: IncidentMemory, provider:
     provider.start(SYSTEM_PROMPT, _initial_message(ref, ti, tb.log_tail(settings.log_tail_lines)))
 
     diagnosis: dict[str, Any] | None = None
+    max_input_tokens = 0
+    context_truncated = False
+
+    def check_context(res) -> None:
+        # Geçmiş yalnızca büyür; girdi token sayısı belirgin düşerse model bağlamı sessizce kesmiştir
+        # (ör. Ollama'nın varsayılan num_ctx=4096 sınırı). Sistem prompt'u ve log kaybolmuş olabilir.
+        nonlocal max_input_tokens, context_truncated
+        if res.input_tokens and max_input_tokens and res.input_tokens < max_input_tokens * 0.9:
+            if not context_truncated:
+                tracer.event("context_truncated", previous=max_input_tokens, now=res.input_tokens)
+            context_truncated = True
+        max_input_tokens = max(max_input_tokens, res.input_tokens or 0)
     for step in range(1, settings.max_steps + 1):
         last = step == settings.max_steps
         t0 = time.time()
         res = provider.step(tb.specs, force_tool="submit_diagnosis" if last else None)
         tracer.llm(step, res.text, [c.name for c in res.tool_calls], res.input_tokens, res.output_tokens, time.time() - t0)
+        check_context(res)
 
         if not res.tool_calls:  # model araç çağırmadan metinle cevap verdiyse
             parsed = _diagnosis_from_text(res.text)
@@ -134,6 +147,7 @@ def triage(ref: TaskRef, airflow: AirflowLike, memory: IncidentMemory, provider:
             provider.add_user_message("Teşhisi submit_diagnosis aracıyla gönder.")
             res = provider.step(tb.specs, force_tool="submit_diagnosis")
             tracer.llm(step, res.text, [c.name for c in res.tool_calls], res.input_tokens, res.output_tokens, 0)
+            check_context(res)
             if not res.tool_calls:
                 parsed = _diagnosis_from_text(res.text)
                 if parsed:
@@ -149,7 +163,7 @@ def triage(ref: TaskRef, airflow: AirflowLike, memory: IncidentMemory, provider:
                 if missing and not last:
                     results.append((call.id, f"Eksik alanlar: {missing}. Tamamlayıp tekrar gönder."))
                     continue
-                diagnosis = call.input
+                diagnosis = dict(call.input)
                 results.append((call.id, "Teşhis alındı."))
                 continue
             t1 = time.time()
@@ -169,10 +183,21 @@ def triage(ref: TaskRef, airflow: AirflowLike, memory: IncidentMemory, provider:
 
     # Kanıt satırları gerçekten logda mı? (halüsinasyon kontrolü)
     full_log = tb.log()
-    verified = [e for e in diagnosis.get("evidence", []) if e and e.strip()[:80] in full_log]
+    # Model bazen birden çok satırı tek bir kanıt metni olarak gönderir: satırlara böl, her birini ayrı doğrula.
+    diagnosis["evidence"] = [
+        _strip_line_number(line)
+        for e in diagnosis.get("evidence", []) if isinstance(e, str)
+        for line in e.splitlines() if line.strip()
+    ]
+    verified = [e for e in diagnosis["evidence"] if e and e.strip()[:80] in full_log]
     if len(verified) < len(diagnosis.get("evidence", [])):
         diagnosis["evidence_note"] = f"{len(diagnosis['evidence']) - len(verified)} kanıt satırı logda birebir bulunamadı."
 
+    if context_truncated:
+        diagnosis["context_note"] = (
+            "Modelin bağlam penceresi doldu, girdi kesildi; teşhis eksik bilgiyle üretilmiş olabilir. "
+            "Daha geniş bağlamlı bir model kullanın (Ollama: num_ctx artırılmış model)."
+        )
     tracer.event("diagnosis", diagnosis=diagnosis)
     incident_id = memory.save(ref.dag_id, ref.task_id, ref.run_id, ref.try_number, signature, diagnosis)
     tracer.event("end", incident_id=incident_id, **tracer.summary())

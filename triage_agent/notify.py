@@ -34,6 +34,8 @@ def to_markdown(r: TriageResult, airflow_url: str = "") -> str:
     ]
     if d.get("evidence_note"):
         lines.append(f"_⚠️ {d['evidence_note']}_")
+    if d.get("context_note"):
+        lines.append(f"_⚠️ {d['context_note']}_")
     lines += ["", "### Önerilen adımlar"]
     lines += [f"{i}. {s}" for i, s in enumerate(d.get("suggested_fix", []), 1)]
     if d.get("similar_incident_ids"):

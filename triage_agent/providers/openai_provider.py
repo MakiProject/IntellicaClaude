@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from . import StepResult, ToolCall, ToolSpec
+from . import StepResult, ToolCall, ToolSpec, parse_text_tool_calls
 
 
 class OpenAIProvider:
@@ -48,7 +48,25 @@ class OpenAIProvider:
             except json.JSONDecodeError:
                 args = {}
             out.tool_calls.append(ToolCall(tc.id, tc.function.name, args))
+        if not out.tool_calls:
+            self._recover_text_tool_calls(out, {t.name for t in tools})
         return out
+
+    def _recover_text_tool_calls(self, out: StepResult, tool_names: set[str]) -> None:
+        """Metin olarak yazılmış araç çağrılarını gerçek çağrıya çevirir ve geçmişi buna göre düzeltir,
+        böylece ardından gelen 'tool' mesajları geçerli bir tool_call_id'ye bağlanır."""
+        calls = parse_text_tool_calls(out.text, tool_names)
+        if not calls:
+            return
+        self._n_text_calls = getattr(self, "_n_text_calls", 0)
+        api_calls = []
+        for name, args in calls:
+            self._n_text_calls += 1
+            cid = f"text_call_{self._n_text_calls}"
+            out.tool_calls.append(ToolCall(cid, name, args))
+            api_calls.append({"id": cid, "type": "function",
+                              "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}})
+        self.messages[-1] = {"role": "assistant", "content": "", "tool_calls": api_calls}
 
     def add_user_message(self, text: str) -> None:
         self.messages.append({"role": "user", "content": text})

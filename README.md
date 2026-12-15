@@ -17,6 +17,15 @@ Varsayılan ayar API anahtarı istemez; [Ollama](https://ollama.com) ile yerel b
 ollama pull qwen2.5:7b          # ~4.7 GB, bir kez
 ```
 
+Ollama'nın varsayılan bağlam penceresi 4096 token'dır ve OpenAI uyumlu uç (`/v1`) istek başına `num_ctx`
+kabul etmez. Gerçek loglarda bu sınır aşılınca Ollama sistem prompt'unu ve logu **sessizce keser**.
+Bir kez 16K bağlamlı bir kopya oluşturun ve `.env`'de `LLM_MODEL=qwen2.5:7b-16k` kullanın:
+```bash
+printf 'FROM qwen2.5:7b\nPARAMETER num_ctx 16384\n' > Modelfile
+ollama create qwen2.5:7b-16k -f Modelfile
+```
+Agent bağlamın kesildiğini fark ederse raporda uyarı gösterir.
+
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

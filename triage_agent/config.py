@@ -15,7 +15,18 @@ def _load_dotenv(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, val = line.split("=", 1)
-        os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+        os.environ.setdefault(key.strip(), _parse_value(val))
+
+
+def _parse_value(val: str) -> str:
+    """Tırnaklı değeri olduğu gibi al; tırnaksız değerde ' #' sonrası satır içi yorumdur."""
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+        return val[1:-1]
+    for sep in (" #", "\t#"):
+        if sep in val:
+            val = val.split(sep, 1)[0]
+    return val.strip()
 
 
 _load_dotenv(Path.cwd() / ".env")
